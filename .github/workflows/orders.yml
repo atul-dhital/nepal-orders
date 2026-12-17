@@ -17,13 +17,14 @@ jobs:
       - run: python3 test.py
       - name: Report API line coverage
         run: |
-          docker compose exec -T api /tools/dotnet-coverage snapshot orders -f cobertura -o /tmp/coverage.xml
+          docker compose exec -T api /tools/dotnet-coverage snapshot orders -o /tmp/orders.coverage
+          docker compose exec -T api /tools/dotnet-coverage merge /tmp/orders.coverage -f cobertura -o /tmp/coverage.xml
           docker compose cp api:/tmp/coverage.xml coverage.xml
-          python3 - <<'PY' >> "$GITHUB_STEP_SUMMARY"
+          python3 - <<'PY' | tee -a "$GITHUB_STEP_SUMMARY"
           import xml.etree.ElementTree as ET
           root = ET.parse("coverage.xml").getroot()
           print("### ASP.NET Core integration coverage")
-          package = next(p for p in root.findall(".//package") if p.get("name","").split(".")[0] == "Orders")
+          package = next(p for p in root.findall(".//package") if 'orders' in p.get('name','').lower())
           print(f"Orders line coverage **{float(package.get('line-rate')):.1%}**")
           print("\n| Source | Lines covered |\n| --- | --- |")
           files = {}

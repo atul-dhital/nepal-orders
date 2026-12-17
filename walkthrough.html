@@ -1,0 +1,104 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Nepal Orders · Retry lab</title>
+<style>
+*{box-sizing:border-box}body{background:#f1f5f5;color:#102e36;margin:0;font:16px/1.5 system-ui,sans-serif}
+main{max-width:1060px;margin:auto;padding:32px 26px}
+header,footer,.line,li{display:flex;align-items:center;justify-content:space-between;gap:12px}
+header{font-weight:750}header span{display:flex;gap:10px;align-items:center}
+header i{background:#007361;color:white;width:34px;line-height:34px;border-radius:10px;text-align:center}
+small,code,.label{font:600 12px/1.6 ui-monospace,monospace;letter-spacing:.04em}
+h1{font-size:clamp(30px,5vw,47px);letter-spacing:-.045em;line-height:1.1;margin:34px 0 12px}
+p{margin:0 0 22px;color:#415c63}section{display:grid;grid-template-columns:4fr 5fr;gap:18px}
+article{background:white;border-radius:20px;border:1px solid #d5e4e3;padding:26px}
+h2{font-size:24px;margin:14px 0 6px;letter-spacing:-.03em}button{background:white;font:600 15px system-ui;border:1px solid #bdd0ce;color:inherit;padding:11px 14px;cursor:pointer;border-radius:10px}
+article button{display:block;width:100%;text-align:left;margin-top:8px}
+button:hover{border-color:#007361;background:#e7f4f1}button:focus-visible{outline:3px solid #cc8223;outline-offset:2px}
+#race{background:#007361;color:white;border-color:#007361}#race:hover{background:#00594b}
+aside{background:#0c2734;color:#f6fbfa;border-radius:20px;padding:26px;min-width:0}
+aside .label{color:#78dfc2}aside p{color:#c1d5dd;margin:10px 0 15px;font-size:15px}
+ol{list-style:none;margin:14px 0 0;padding:0}li{border-top:1px solid #2a4653;padding:7px 0;font-size:14px}li b{font:600 13px monospace;color:#82e4cb}li b.warn{color:#ffc473}
+#count{font-size:32px}footer{margin-top:17px;color:#43646b;font-size:13px;flex-wrap:wrap}a{color:#006d60}header small{color:#42656a}
+@media(max-width:690px){section{grid-template-columns:1fr}main{padding:20px 14px}aside,article{padding:19px}header small{display:none}}
+</style>
+<main>
+<header><span><i aria-hidden="true">N</i> Nepal Orders</span><small>OFFLINE SIMULATION</small><button id="reset">Reset</button></header>
+<h1>Six saves. How many orders?</h1>
+<p>A cashier in Patan retries a tea order after a timeout. Try the same request ID in two shops.</p>
+<section>
+<article>
+<div class="line"><span class="label">PATAN · #042</span><code>NPR 125.00</code></div>
+<h2>Tea for one</h2>
+<p>Every action below reuses ID 042.</p>
+<button id="race">Send six saves from Patan →</button>
+<button id="change">Change the price to NPR 150</button>
+<button id="read">Look up 042 from Banepa</button>
+<button id="other">Save coffee in Banepa</button>
+<button id="reader">Try saving as a reader</button>
+</article>
+<aside aria-live="polite" aria-atomic="true">
+<div class="line"><span class="label">ORDERS STORED</span><strong id="count">0</strong></div>
+<div id="note"></div><ol id="events"></ol>
+</aside>
+</section>
+<footer><span>Browser model only. No server calls or real purchases. Reload to clear.</span>
+<a href="https://github.com/atul-dhital/nepal-orders/blob/main/test.py">See the real integration test ↗</a></footer>
+</main>
+<script>
+const node = id => document.getElementById(id);
+const orders = new Map();
+const historyRows = [];
+const labels = {201:'Created',200:'Replayed',403:'Read only',409:'Conflict',404:'Not found'};
+function display(message){
+  node('count').textContent = orders.size;
+  const explanation = document.createElement('p');
+  explanation.textContent = message;
+  node('note').replaceChildren(explanation);
+  node('events').replaceChildren(...historyRows.slice(-6).reverse().map(([shop,action,code])=>{
+    const row = document.createElement('li');
+    const status = document.createElement('b');
+    status.textContent = code+' '+action;
+    if(code>=400) status.className='warn';
+    row.append(shop+' / 042',status);
+    return row;
+  }));
+}
+function save(shop,order,reader=false){
+  const key=shop+':042';
+  const code=reader?403:!orders.has(key)?201:orders.get(key)===order?200:409;
+  if(code===201) orders.set(key,order);
+  historyRows.push([shop,labels[code],code]);
+  return code;
+}
+node('race').onclick=()=>{
+  const codes=Array.from({length:6},()=>save('Patan','Tea 125'));
+  display(codes[0]===409?'Patan already saved a different price. All six requests conflict.':
+    codes[0]===201?'One insert and five replays. The database key combines shop and request ID.':'All six requests replay the original order.');
+};
+node('change').onclick=()=>{
+  const code=save('Patan','Tea 150');
+  display(code===409?'Same ID, different price. The original order stays at NPR 125.':
+    code===201?'The first save sets the price to NPR 150.':'The price is already NPR 150. This is a retry.');
+};
+node('read').onclick=()=>{
+  const found=orders.has('Banepa:042');
+  historyRows.push(['Banepa',found?'Found':'Not found',found?200:404]);
+  display(found?'Banepa sees its own coffee order.':'Banepa has no order with this ID. Patan’s records are private to Patan.');
+};
+node('other').onclick=()=>{
+  const code=save('Banepa','Coffee 175');
+  display(code===201?'Banepa has its own key for 042. Coffee was saved at NPR 175.':'Banepa already saved this coffee. No duplicate was created.');
+};
+node('reader').onclick=()=>{
+  save('Patan','Tea 125',true);
+  display('Readers can look up orders but cannot save them.');
+};
+node('reset').onclick=()=>{
+  orders.clear();historyRows.length=0;
+  display('Start with six saves or choose another action. The last six responses appear here, newest first.');
+};
+node('reset').click();
+</script>
+</html>

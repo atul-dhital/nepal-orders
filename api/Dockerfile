@@ -3,7 +3,7 @@ WORKDIR /src
 COPY . .
 RUN dotnet publish -c Release -o /out
 FROM build AS coverage
-RUN dotnet tool install --tool-path /tools dotnet-coverage
+RUN dotnet tool install --version 18.12.0 --tool-path /tools dotnet-coverage
 WORKDIR /out
 ENV ASPNETCORE_HTTP_PORTS=8080 DOTNET_CLI_HOME=/tmp
 USER app
