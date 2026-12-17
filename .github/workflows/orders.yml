@@ -1,0 +1,43 @@
+name: Orders integration
+on: [push, pull_request, workflow_dispatch]
+permissions:
+  contents: read
+jobs:
+  integration:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    env:
+      COMPOSE_FILE: compose.yaml:compose.ci.yaml
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - run: echo "DEMO_PASSWORD=$(openssl rand -hex 24)" >> "$GITHUB_ENV"
+      - run: docker compose up -d --build
+      - run: python3 test.py
+      - name: Report API line coverage
+        run: |
+          docker compose exec -T api /tools/dotnet-coverage snapshot orders -f cobertura -o /tmp/coverage.xml
+          docker compose cp api:/tmp/coverage.xml coverage.xml
+          python3 - <<'PY' >> "$GITHUB_STEP_SUMMARY"
+          import xml.etree.ElementTree as ET
+          root = ET.parse("coverage.xml").getroot()
+          print("### ASP.NET Core integration coverage")
+          package = next(p for p in root.findall(".//package") if p.get("name","").split(".")[0] == "Orders")
+          print(f"Orders line coverage **{float(package.get('line-rate')):.1%}**")
+          print("\n| Source | Lines covered |\n| --- | --- |")
+          files = {}
+          for cls in package.findall("./classes/class"):
+              lines = files.setdefault(cls.get("filename"), set())
+              for line in cls.findall("./lines/line"):
+                  lines.add((line.get("number"), int(line.get("hits")) > 0))
+          for path, lines in sorted(files.items()):
+              if lines:
+                  total = len({n for n, hit in lines})
+                  covered = len({n for n, hit in lines if hit})
+                  print(f"| {path.split('/')[-1]} | {covered}/{total} |")
+          PY
+      - if: failure()
+        run: docker compose logs --tail 35 api web
+      - if: always()
+        run: docker compose down -v
