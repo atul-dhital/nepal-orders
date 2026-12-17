@@ -4,6 +4,10 @@
 
 A local SaaS example for two fictional shops. A cashier saves an order, the network drops, and they click Save again. How can the server recognize the retry without confusing it with an order from a different shop?
 
+**[Download the interactive walkthrough](https://github.com/atul-dhital/nepal-orders/raw/refs/heads/main/walkthrough.html)** and open it in your browser. This offline simulation models the HTTP responses. To run the actual ASP.NET Core API and bilingual Next.js app, use [Docker Compose](#run-locally).
+
+[![Retry walkthrough showing one stored order after six saves](docs/retry.png)](walkthrough.html)
+
 ## Six requests, one order
 
 The [integration test](test.py) sends six concurrent requests for tea at NPR 125.00, then reuses the same ID under a second shop. These are reproducible test expectations for fictional shops.
@@ -61,6 +65,12 @@ flowchart LR
 The database resolves concurrent inserts. A duplicate with an identical payload returns the saved result. A conflicting payload is rejected. Orders are immutable, so reads can safely use a two-minute cache keyed by both tenant and ID. Writes always go to PostgreSQL.
 
 [Integration tests](test.py) exercise the running containers, including a six-request race, API authorization, cross-tenant reads after cache warmup, and the web proxy.
+
+## Verification
+
+The [integration run](https://github.com/atul-dhital/nepal-orders/actions/runs/50065039273) on 17 December 2026 returned one 201 and five 200 responses. Its coverage report measured **54.1%** line coverage for the Orders assembly, including generated OpenAPI code. The source breakdown recorded 31/31 lines in OrderStore.cs and 48/48 in Program.cs. These counts measure executed lines. They do not establish that every failure path is correct.
+
+Each integration run starts the services from scratch and writes a coverage report to the job summary. The [browser workflow](https://github.com/atul-dhital/nepal-orders/actions/runs/50065039280) separately checks the offline walkthrough at 375 and 1100 pixels. It exercises replay, conflicting prices, cross-shop reads, reader permissions and reset.
 
 ## Scope
 
