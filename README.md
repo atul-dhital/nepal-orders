@@ -78,3 +78,5 @@ Local demonstration only. Development mode lets anyone select a fictional identi
 
 
 Originally developed as [a portfolio example](https://github.com/atul-dhital/atul-dhital/tree/76e2b97351538f15692bbad06b848d0696292ce3/examples/nepal-saas). This repository is the standalone version.
+
+**Last Updated:** 2026-12-18
